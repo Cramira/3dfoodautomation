@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Food</title>
+<meta name="claude:search" content="3D Food is a calm 3D plate maker: you pick a protein, a side, a vegetable and a flavour, and the dish appears neatly plated on a white porcelain plate. Press Air fry it to watch realistic 3D hands chop, season and air fry everything, then plate it, ending with a full recipe card with ingredients, method and an air fryer timeline. Plain neutral backdrop, like a cooking close-up from a life simulation game.">
+<meta name="theme-color" content="#f3f2ef">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, quiet: a cooking close-up, not a game
+   IDEA a studio food shot: one porcelain plate on a seamless backdrop, real hands doing the work
+   PICTURE the live 3D plate, then board, hands and air fryer while it is made
+   COLOUR warm grey backdrop, white panel, near-black ink and buttons; food supplies the colour
+   TYPE Instrument Sans throughout
+   LAYOUT laptop: scene left, panel right; phone: scene on top, panel below */
+:root{color-scheme:light;--bg:#f3f2ef;--card:#ffffff;--soft:#f6f5f2;--ink:#1b1a18;--mute:#6c6963;--line:#1b1a1817;--sky1:#f4f3f0;--sky2:#d7d4cd}
+:root[data-theme=dark]{color-scheme:dark;--bg:#151413;--card:#1d1c1a;--soft:#262422;--ink:#f1efea;--mute:#a9a59d;--line:#ffffff1c;--sky1:#2b2927;--sky2:#121110}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#151413;--card:#1d1c1a;--soft:#262422;--ink:#f1efea;--mute:#a9a59d;--line:#ffffff1c;--sky1:#2b2927;--sky2:#121110}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h1,h2,h3,h4{line-height:1.12;letter-spacing:-.01em;margin:0;text-wrap:balance;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100%;display:grid;grid-template:"top top" auto "stage panel" minmax(0,1fr)/minmax(0,1fr) min(410px,40%)}
+@media (max-width:760px){.app{grid-template:"top" auto "stage" minmax(230px,1fr) "panel" auto/minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{grid-area:top;display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.top h1{font-size:19px;font-weight:700;margin-right:auto}
+.mute{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;display:grid;place-items:center}
+</style>
+<header class="top"><h1>3D Food</h1><button class="mute" id="mute" aria-label="Sound on"></button></header>
+
+<style>
+.stage{grid-area:stage;position:relative;overflow:hidden;background:radial-gradient(110% 85% at 50% 40%,var(--sky1),var(--sky2))}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.nogl{position:absolute;inset:auto 16px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+</style>
+<main class="stage" id="stage">
+  <canvas id="cv" role="img" aria-label="The composed dish on a white plate, in 3D"></canvas>
+  <p class="nogl" id="nogl" hidden>This browser can't draw the 3D plate, but you can still compose a plate and read its recipe here.</p>
+</main>
+
+<style>
+.panel{grid-area:panel;display:flex;flex-direction:column;min-height:0;background:var(--card);border-left:1px solid var(--line)}
+@media (max-width:760px){.panel{border-left:0;border-top:1px solid var(--line);max-height:54vh;max-height:54svh}}
+.pscroll{flex:1 1 auto;overflow:auto;padding:20px 20px 16px;-webkit-overflow-scrolling:touch}
+.pact{display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.ph{font-size:26px}
+.hint{margin:6px 0 14px;color:var(--mute);font-size:15px}
+.btn{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 14px;border:1px solid var(--ink);border-radius:10px;background:var(--ink);color:var(--card);font:600 16px "Instrument Sans",sans-serif;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.big{flex:2 1 0}
+.slot{display:grid;grid-template-columns:22px minmax(0,1fr) 44px 44px 44px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.sw{width:14px;height:14px;border-radius:50%;justify-self:center}
+.sl small{display:block;font-size:13px;color:var(--mute)}
+.sl b{display:block;font-size:16px;font-weight:600;line-height:1.25}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 22px/1 "Instrument Sans",sans-serif;display:grid;place-items:center;padding:0}
+.ib.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.card{margin-top:18px;padding:16px;border-radius:12px;background:var(--soft)}
+.card h3,.rt{font-size:18px;font-weight:600}
+h4{font-size:15px;font-weight:700;margin:18px 0 6px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.meta li{font-size:14px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.rc ol,.rc ul{padding-left:20px;margin:0}
+.rc li{margin:5px 0}
+.small{font-size:14px;color:var(--mute);margin:14px 0 0}
+.tl{display:grid;gap:7px;margin-top:12px}
+.tr{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.tr b{font-weight:500;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tb{position:relative;height:12px;background:var(--line);border-radius:3px}
+.tb i{position:absolute;top:0;bottom:0;border-radius:3px}
+.tb u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--ink)}
+.tx{display:flex;justify-content:space-between;padding:0 calc(3.6em + 10px) 0 calc(8.5em + 10px);font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{height:4px;border-radius:99px;overflow:hidden;background:var(--line);margin:4px 0 18px}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s linear}
+.phases{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.phases li{display:flex;align-items:center;gap:12px;padding:10px 0;color:var(--mute);border-bottom:1px solid var(--line)}
+.phases li i{width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px}
+.phases li.now{color:var(--ink);font-weight:600}
+.phases li.now i{border-color:var(--ink);background:var(--ink);color:var(--card)}
+.phases li.done i{border-color:var(--ink);color:var(--ink)}
+</style>
+<aside class="panel" id="panel"><div class="pscroll"><h2 class="ph">Setting the table</h2><p class="hint">Loading the plate.</p></div></aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const PI=Math.PI,$=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const lo=x=>x.l||x.n.toLowerCase(),pick=a=>a[Math.floor(Math.random()*a.length)];
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEYS=['p','s','v'],CAT={p:'Protein',s:'Side',v:'Vegetable'};
+const ITEMS={
+p:[
+{id:'chk',n:'Chicken skewers',t:'cubes',raw:'#f2c4b0',ck:'#d6913f',min:14,cut:'cut into 3 cm cubes and thread onto skewers',q:'300 g chicken breast',tip:'Chicken is done at 74°C in the centre, or when the juices run clear.'},
+{id:'wng',n:'Chicken wings',t:'wings',raw:'#f0c8b2',ck:'#c9772f',min:22,cut:'pat very dry, because dry skin turns crisp',q:'8 chicken wings',tip:'Turn the wings halfway; they are ready when the skin is deep golden and crisp.'},
+{id:'drm',n:'Chicken drumsticks',t:'drum',raw:'#f0c3ac',ck:'#c27032',min:24,cut:'pat dry and cut two slashes down to the bone',q:'4 chicken drumsticks',tip:'Drumsticks need 74°C next to the bone; the slashes help the heat get in.'},
+{id:'kef',n:'Spiced beef skewers',t:'logs',raw:'#b65a4c',ck:'#6e3a24',min:12,cut:'mix with grated onion, parsley and cumin, then press onto skewers',q:'300 g minced beef',tip:'Press the mince firmly onto the skewers so it holds when you turn them.'},
+{id:'mer',n:'Spicy lamb sausages',t:'links',raw:'#b8432f',ck:'#6f2a1c',min:10,cut:'separate the links',q:'6 spicy lamb sausages',tip:'Sausages are done when they feel firm and are browned all over.'},
+{id:'chp',n:'Lamb chops',t:'chops',raw:'#b8475a',ck:'#7a3d28',min:12,cut:'cut the rack between the bones',q:'4 lamb chops',tip:'For pink lamb, take the chops out at 10 min and rest them for 3 min.'},
+{id:'stk',n:'Beef steak',t:'steak',raw:'#a8283a',ck:'#6b3a22',f1:'#a8283a',f2:'#c96a6e',min:10,cut:'cut into thick strips across the grain',q:'1 steak, about 300 g',tip:'Rest the steak for 5 min before serving so the juices stay in.'},
+{id:'sal',n:'Salmon fillet',t:'fillet',tex:'salmon',sw:'#f08a62',raw:'#ffffff',ck:'#f2c7a4',min:9,cut:'cut into two portions, skin on',q:'2 salmon fillets',tip:'Salmon is ready when it flakes but is still slightly pink in the middle.'},
+{id:'wfs',n:'White fish fillet',t:'fillet',tex:'fish',sw:'#efe9df',raw:'#ffffff',ck:'#f0d2a2',min:10,cut:'cut into two portions and pat dry',q:'2 white fish fillets, such as cod or hake',tip:'White fish is done when it turns opaque and flakes easily.'},
+{id:'shr',n:'Shrimp',t:'shrimp',raw:'#bdb6ab',ck:'#ff8a5c',min:7,cut:'peel, leaving the tails on',q:'250 g raw shrimp',tip:'Shrimp are done when they curl into a C; an O means overcooked.'},
+{id:'sar',n:'Sardines',t:'fish',raw:'#a7b8c6',ck:'#b98a50',min:9,cut:'clean and pat dry',q:'6 sardines',tip:'Sardines are done when the skin blisters and the flesh lifts off the bone.'},
+{id:'hal',n:'Halloumi',t:'slabs',raw:'#f3efe2',ck:'#e0aa5c',min:7,cut:'slice 1 cm thick',q:'250 g halloumi',tip:'Eat halloumi straight away; it turns rubbery as it cools.'},
+{id:'tof',n:'Tofu',t:'dice',sz:.11,raw:'#f1ead6',ck:'#d9a65a',min:15,cut:'press for 10 min, then cut into cubes',q:'300 g firm tofu',tip:'Pressing out the water is what makes tofu crisp.'},
+{id:'fal',n:'Falafel',t:'balls',raw:'#9a8a4e',ck:'#8a5a2a',min:12,cut:'shape into small patties',q:'8 falafel, homemade or ready-made',tip:'Brush the falafel with a little oil so they brown evenly.'}],
+s:[
+{id:'pdt',n:'Potato wedges',t:'wedges',raw:'#f0d898',ck:'#d99838',min:20,cut:'cut into wedges',q:'3 medium potatoes'},
+{id:'fri',n:'French fries',l:'French fries',t:'fries',raw:'#f3e2a6',ck:'#e2a646',min:18,cut:'cut into 1 cm sticks, soak for 20 min, then dry well',q:'3 medium potatoes'},
+{id:'pat',n:'Sweet potato wedges',t:'wedges',raw:'#f2893a',ck:'#c4601c',min:16,cut:'cut into wedges',q:'2 sweet potatoes'},
+{id:'bab',n:'Baby potatoes',t:'halves',raw:'#d8b27a',ck:'#b07a3c',f1:'#f6e6b0',f2:'#e5b354',min:18,cut:'cut in half',q:'400 g baby potatoes'},
+{id:'dpt',n:'Diced potatoes',t:'dice',sz:.075,raw:'#f0dca2',ck:'#dba046',min:16,cut:'cut into 2 cm cubes',q:'3 medium potatoes'},
+{id:'gno',n:'Gnocchi',t:'gnocchi',raw:'#f1e4c2',ck:'#e0b062',min:12,cut:'use straight from the pack, no boiling',q:'400 g gnocchi'},
+{id:'chi',n:'Crispy chickpeas',t:'peas',raw:'#e2c48a',ck:'#c48a3c',min:15,cut:'drain, rinse and dry well',q:'1 can of chickpeas (400 g)'},
+{id:'crn',n:'Corn on the cob',t:'corn',tex:'corn',sw:'#f2c443',raw:'#ffffff',ck:'#f0c27a',f1:'#f3df9a',f2:'#e9c46a',min:12,cut:'cut each cob into three pieces',q:'2 corn cobs'},
+{id:'gbr',n:'Garlic bread',t:'bread',raw:'#e7c48c',ck:'#b9793a',f1:'#ffffff',f2:'#f3d9a4',min:4,cut:'slice a baguette and spread with garlic butter',q:'1 small baguette, 30 g butter and 1 garlic clove'},
+{id:'onr',n:'Onion rings',t:'rings',raw:'#ead7a8',ck:'#d6953c',min:9,cut:'slice into rings, then coat in flour, beaten egg and breadcrumbs',q:'1 large onion, 1 egg, 2 tbsp flour and 50 g breadcrumbs'}],
+v:[
+{id:'cog',n:'Zucchini',t:'slices',r:.12,raw:'#5f9e38',ck:'#4a7a2a',f1:'#e3efb8',f2:'#c9b062',min:12,cut:'cut into 1 cm rounds',q:'1 large zucchini'},
+{id:'aub',n:'Eggplant',t:'slices',r:.15,raw:'#4e2560',ck:'#3a1d44',f1:'#f0e6c6',f2:'#b88a4e',min:14,cut:'cut into thick rounds',q:'1 small eggplant'},
+{id:'pep',n:'Bell peppers',t:'peppers',raw:'#d93a2b',ck:'#a32a1f',min:10,cut:'cut into strips',q:'2 bell peppers',side:2},
+{id:'car',n:'Carrots',t:'coins',raw:'#f08a1f',ck:'#cc5f18',f1:'#ffae4a',f2:'#e07a28',min:16,cut:'cut into thick coins',q:'3 carrots'},
+{id:'bro',n:'Broccoli',t:'florets',raw:'#3f8f3a',ck:'#2f6e2c',stem:'#a9c77a',min:9,cut:'cut into florets',q:'1 head of broccoli'},
+{id:'cau',n:'Cauliflower',t:'florets',raw:'#f1ead6',ck:'#d9a35c',stem:'#e3e6c4',hs:1.2,min:14,cut:'cut into florets',q:'½ cauliflower'},
+{id:'mus',n:'Mushrooms',t:'mush',raw:'#e6d8c2',ck:'#a57a4e',min:9,cut:'wipe clean and leave whole',q:'250 g button mushrooms'},
+{id:'tom',n:'Cherry tomatoes',t:'tom',raw:'#e3342b',ck:'#b4261c',min:7,cut:'leave whole',q:'250 g cherry tomatoes'},
+{id:'hbt',n:'Green beans',t:'beans',raw:'#5aa344',ck:'#3f7f30',min:9,cut:'trim the ends',q:'200 g green beans'},
+{id:'asp',n:'Asparagus',t:'spears',raw:'#7fae4c',ck:'#5d8a34',min:8,cut:'snap off the woody ends',q:'1 bunch of asparagus'},
+{id:'spr',n:'Brussels sprouts',l:'Brussels sprouts',t:'halves',r:.065,raw:'#5c9a3c',ck:'#4a7a2c',f1:'#d8e6a4',f2:'#c2a458',min:15,cut:'trim and cut in half',q:'300 g Brussels sprouts'}]};
+const FLAV=[
+{n:'Herb & lemon',c:'#4f8a36',ing:['1 small bunch of parsley, chopped','1 small bunch of coriander, chopped','2 garlic cloves, grated','1 tsp ground cumin','1 tsp paprika','Juice of 1 lemon'],how:'mix the herbs, garlic, spices and lemon juice with the olive oil.'},
+{n:'Moroccan spice',c:'#c27a2c',ing:['2 tsp ras el hanout (Moroccan spice mix)','1 tsp honey','1 garlic clove, grated'],how:'stir the spice mix and garlic into the olive oil; brush the honey on for the last 2 min.'},
+{n:'Chili & lemon',c:'#c23a2a',ing:['1 tbsp harissa (chili paste)','Zest of 1 lemon'],how:'whisk the chili paste and lemon zest into the olive oil.'},
+{n:'Garlic & thyme',c:'#b8a24a',ing:['3 garlic cloves, grated','1 tsp dried thyme','Zest of 1 lemon'],how:'mix the garlic, thyme and lemon zest into the olive oil.'},
+{n:'Smoked paprika',c:'#a8432a',ing:['2 tsp smoked paprika','1 tsp garlic powder','½ tsp ground cumin'],how:'stir the spices into the olive oil.'},
+{n:'Lemon pepper',c:'#cdb85a',ing:['Zest of 1 lemon','1 tsp cracked black pepper','1 tsp dried oregano'],how:'mix the zest, pepper and oregano into the olive oil.'},
+{n:'Honey mustard',c:'#c9a23a',ing:['1 tbsp wholegrain mustard','1 tbsp honey'],how:'mix the mustard into the olive oil; brush the honey on for the last 3 min.'},
+{n:'Herb & sesame',c:'#6f7f3a',ing:['2 tsp za’atar (thyme, sumac and sesame)','1 tsp sesame seeds'],how:'stir the herb mix and seeds into the olive oil.'}];
+const TOSS={wings:1,drum:1,logs:1,shrimp:1,fish:1,balls:1,mush:1,tom:1,peas:1,beans:1,spears:1};
+const S={combo:{p:'chk',s:'pdt',v:'cog'},flav:0,lock:{p:false,s:false,v:false,f:false},phase:'compose',items:{},lemon:null,herbs:[],shot:'compose',knife:0,bottle:0,pour:0,drawer:0,shake:0,cookT:0,disp:{temp:'200°C',time:'0:00',mode:''},spin:1,gest:0};
+const find=k=>ITEMS[k].find(x=>x.id===S.combo[k])||ITEMS[k][0];
+const swc=x=>x.sw||x.ck;
+function recipe(){const p=find('p'),s=find('s'),v=find('v'),f=FLAV[S.flav],M=Math.max(p.min,s.min,v.min),ord=[p,s,v].slice().sort((a,b)=>b.min-a.min);
+  const plan=ord.map((x,i)=>{const at=M-x.min;return i===0?`Put the ${lo(x)} in the basket and cook for ${M} min in total.`:at===0?`Add the ${lo(x)} at the same time.`:`At ${at} min, add the ${lo(x)}.`});
+  const prep=15+(s.id==='fri'?20:0)+(p.id==='tof'?10:0);
+  return {p,s,v,f,M,prep,ord,title:`${f.n} ${lo(p)} with ${lo(s)} and ${lo(v)}`,plan,
+    ing:[p.q,s.q,v.q,...f.ing,'2 tbsp olive oil','Salt','1 lemon and a few sprigs of parsley, to serve'],
+    steps:[...[p,s,v].map(x=>`${x.n}: ${x.cut}.`),`Seasoning: ${f.how}`,'Toss each ingredient separately with the oil, a pinch of salt and the seasoning.','Preheat the air fryer to 200°C for 3 min.',...plan,`Shake the basket at ${Math.round(M/2)} min.`,p.tip,`Plate the ${lo(s)} first, lean the ${lo(p)} against it and add the ${lo(v)} on the side. Finish with a lemon wedge and parsley.`]}}
+
+/* ---------- sound ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let AC=null,muted=store.get('3dfood.mute',false);
+function ac(){if(!S.gest)return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function snd(f,d,type='sine',vol=.04,slide=0){if(muted)return;const a=ac();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+function noise(d,vol){if(muted)return;const a=ac();if(!a)return;try{const n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*(1-i/n);const s=a.createBufferSource(),g=a.createGain();g.gain.value=vol;s.buffer=b;s.connect(g);g.connect(a.destination);s.start()}catch(e){}}
+const tok=()=>{snd(170,.04,'triangle',.05,-60);noise(.03,.04)},ding=()=>{snd(1320,.9,'sine',.05);setTimeout(()=>snd(990,1.1,'sine',.045),180)};
+function setMute(){const b=$('#mute');b.innerHTML=muted?'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>':'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';b.setAttribute('aria-label',muted?'Sound off':'Sound on')}
+$('#mute').addEventListener('click',()=>{muted=!muted;store.set('3dfood.mute',muted);setMute();snd(880,.06)});
+document.addEventListener('pointerdown',()=>{S.gest=1},{capture:true});
+
+/* ---------- 3D helpers ---------- */
+const stage=$('#stage'),cv=$('#cv'),P=$('#panel');
+let has3D=false,R,scene,cam,camT,goalT,goalP,plateG,board,fryer,drawer,knife,bottle,stream,DC,DT,vT,vU;
+const HAND={},TX={},MAT={},GEO={},G=(k,f)=>GEO[k]||(GEO[k]=f());
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const J=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)};
+const lin=c=>new THREE.Color(c).convertSRGBToLinear();
+function std(c,o={}){const m=new THREE.MeshStandardMaterial(Object.assign({roughness:.5,metalness:0},o));m.color=lin(c);return m}
+function me(g,m,par){const x=new THREE.Mesh(g,m);x.castShadow=x.receiveShadow=true;if(par)par.add(x);return x}
+function canvasTex(w,h,f,rep){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;if(rep)t.repeat.set(rep[0],rep[1]);return t}
+function rbox(w,h,d,r,s=6){const g=new THREE.BoxGeometry(w,h,d,s,s,s),Pp=g.attributes.position,N=g.attributes.normal,hw=w/2,hh=h/2,hd=d/2,a=hw-r,b=hh-r,c=hd-r,v=new THREE.Vector3(),q=new THREE.Vector3(),bend=(x,m)=>{const t=x/m;return Math.sign(t)*(1-((1-Math.abs(t))**2))*m};
+  for(let i=0;i<Pp.count;i++){v.set(bend(Pp.getX(i),hw),bend(Pp.getY(i),hh),bend(Pp.getZ(i),hd));q.set(Math.max(-a,Math.min(a,v.x)),Math.max(-b,Math.min(b,v.y)),Math.max(-c,Math.min(c,v.z)));v.sub(q);if(v.lengthSq()<1e-12)v.set(0,1,0);v.normalize();N.setXYZ(i,v.x,v.y,v.z);v.multiplyScalar(r).add(q);Pp.setXYZ(i,v.x,v.y,v.z)}return g}
+const RB=(k,w,h,d,r,s)=>G(k,()=>rbox(w,h,d,r,s));
+function taper(r0,r1,len,seg=14){const pts=[],n=6;for(let i=0;i<=n;i++){const a=i/n*PI/2;pts.push(new THREE.Vector2(r0*Math.sin(a),r0-r0*Math.cos(a)))}for(let i=0;i<=n;i++){const a=i/n*PI/2;pts.push(new THREE.Vector2(r1*Math.cos(a),len-r1+r1*Math.sin(a)))}return new THREE.LatheGeometry(pts,seg)}
+const fseg=(r0,r1,l)=>G(`fs${r0.toFixed(4)}_${r1.toFixed(4)}_${l.toFixed(4)}`,()=>{const g=taper(r0,r1,l);g.rotateX(-PI/2);return g});
+
+function envMap(){const es=new THREE.Scene(),geo=new THREE.SphereGeometry(10,32,16),col=[],pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const y=pos.getY(i)/10,t=(y+1)/2,c=new THREE.Color().setRGB(.22+.7*t,.21+.68*t,.2+.64*t);col.push(c.r,c.g,c.b)}
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));es.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+  const box=(x,y,z,w,h,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(k,k,k*.96),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);es.add(m)};
+  box(4,7,5,5,3,4);box(-6,4,3,4,4,1.6);box(0,-2,-8,8,3,.8);
+  const pm=new THREE.PMREMGenerator(R),rt=pm.fromScene(es,.04);pm.dispose();return rt.texture}
+
+function init3D(){
+  R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.setClearColor(0x000000,0);
+  R.setPixelRatio(Math.min(window.devicePixelRatio||1,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.18;
+  R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+  scene=new THREE.Scene();scene.environment=envMap();
+  cam=new THREE.PerspectiveCamera(36,1,.05,60);cam.position.set(0,2.4,4);camT=V(0,.1,0);goalT=V();goalP=V();vT=V();vU=V();
+  const key=new THREE.DirectionalLight(0xfff6ea,2.05);key.position.set(2.4,5.5,3);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+  const sc=key.shadow.camera;sc.left=-3.5;sc.right=3.5;sc.top=3;sc.bottom=-3;sc.near=1;sc.far=14;sc.updateProjectionMatrix();key.shadow.bias=-.0006;key.shadow.normalBias=.01;key.shadow.radius=4;scene.add(key);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x8a8070,.25));
+  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.2}));gnd.rotation.x=-PI/2;gnd.receiveShadow=true;scene.add(gnd);
+  TX.speck=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);for(let i=0;i<2600;i++){x.fillStyle=`rgba(${Math.random()<.5?'60,40,20':'120,80,30'},${.03+Math.random()*.07})`;x.beginPath();x.arc(Math.random()*w,Math.random()*h,.5+Math.random()*2.2,0,7);x.fill()}});
+  TX.salmon=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f6855c';x.fillRect(0,0,w,h);x.strokeStyle='#ffd6c4';x.lineWidth=5;for(let i=-10;i<24;i++){x.beginPath();x.moveTo(i*22,0);x.quadraticCurveTo(i*22+50,h/2,i*22+80,h);x.stroke()}});
+  TX.fish=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f4efe6';x.fillRect(0,0,w,h);x.strokeStyle='#e4dccd';x.lineWidth=3;for(let i=-10;i<24;i++){x.beginPath();x.moveTo(i*24,0);x.quadraticCurveTo(i*24+40,h/2,i*24+70,h);x.stroke()}});
+  TX.corn=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#c99424';x.fillRect(0,0,w,h);for(let i=0;i<8;i++)for(let j=0;j<8;j++){const g=x.createRadialGradient(i*16+6,j*16+6,1,i*16+8,j*16+8,9);g.addColorStop(0,'#ffe27a');g.addColorStop(1,'#eab532');x.fillStyle=g;x.beginPath();x.ellipse(i*16+8,j*16+8,7,7.2,0,0,7);x.fill()}},[3,1]);
+  TX.crumb=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#f6e3b8';x.fillRect(0,0,w,h);for(let i=0;i<260;i++){x.fillStyle=Math.random()<.35?'rgba(70,120,40,.7)':'rgba(210,170,100,.35)';x.beginPath();x.arc(Math.random()*w,Math.random()*h,.6+Math.random()*1.6,0,7);x.fill()}});
+  TX.wood=canvasTex(512,256,(x,w,h)=>{x.fillStyle='#c99863';x.fillRect(0,0,w,h);for(let i=0;i<90;i++){x.strokeStyle=`rgba(${Math.random()<.5?'110,64,30':'230,190,140'},${.06+Math.random()*.12})`;x.lineWidth=.8+Math.random()*2.4;x.beginPath();const y=Math.random()*h;x.moveTo(0,y);for(let k=0;k<=w;k+=12)x.lineTo(k,y+Math.sin(k*.012+i)*6+Math.sin(k*.05+i*3)*1.2);x.stroke()}});
+  TX.perf=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#2b2b2e';x.fillRect(0,0,w,h);x.fillStyle='#55565b';for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.beginPath();x.arc(8+i*16,8+j*16,3.4,0,7);x.fill()}},[4,4]);
+  MAT.skin=std('#c98e6c',{roughness:.58});MAT.nail=std('#d8a48c',{roughness:.3});MAT.sleeve=std('#e4e0d7',{roughness:.92});MAT.herb=std('#3c6e2a',{roughness:.6});MAT.lemon=std('#efcf3a',{roughness:.4});
+  // plate
+  plateG=new THREE.Group();scene.add(plateG);
+  const prof=[[0,.034],[.66,.034],[.74,.05],[.97,.125],[1.025,.138],[1.04,.128],[1.0,.108],[.78,.03],[.6,.012],[.57,0],[.5,0],[.48,.01],[0,.01]].map(a=>new THREE.Vector2(a[0],a[1]));
+  me(new THREE.LatheGeometry(prof,96),std('#f7f6f2',{roughness:.1,side:THREE.DoubleSide}),plateG);
+  // board
+  board=new THREE.Group();board.position.set(8,0,0);scene.add(board);
+  me(rbox(2.15,.06,1.15,.022,8),std('#ffffff',{map:TX.wood,roughness:.62}),board).position.y=.03;
+  // knife
+  knife=new THREE.Group();knife.visible=false;scene.add(knife);
+  const bl=new THREE.Shape();bl.moveTo(0,-.05);bl.lineTo(.3,-.05);bl.quadraticCurveTo(.43,-.045,.48,.035);bl.lineTo(.03,.05);bl.lineTo(0,.05);bl.lineTo(0,-.05);
+  const bg=new THREE.ExtrudeGeometry(bl,{depth:.007,bevelEnabled:true,bevelThickness:.0015,bevelSize:.0015,bevelSegments:1});bg.translate(0,0,-.0035);bg.rotateY(PI/2);bg.translate(0,0,-.1);
+  me(bg,std('#d9dde2',{metalness:.9,roughness:.22}),knife);me(rbox(.032,.05,.2,.013,5),std('#2b211c',{roughness:.45}),knife);me(rbox(.036,.1,.016,.005,3),std('#c9ccd1',{metalness:.9,roughness:.3}),knife).position.z=-.1;
+  // olive oil bottle
+  bottle=new THREE.Group();bottle.visible=false;scene.add(bottle);
+  const bp=[[0,0],[.058,0],[.064,.012],[.064,.2],[.056,.235],[.024,.28],[.022,.33],[0,.33]].map(a=>new THREE.Vector2(a[0],a[1]));
+  const bgeo=new THREE.LatheGeometry(bp,28);bgeo.translate(0,-.17,0);me(bgeo,std('#556b22',{roughness:.08,metalness:.1,transparent:true,opacity:.92}),bottle);
+  me(G('bcap',()=>{const g=new THREE.CylinderGeometry(.024,.024,.03,16);g.translate(0,.175,0);return g}),std('#b9bcc2',{metalness:.9,roughness:.3}),bottle);
+  stream=new THREE.Mesh(G('strm',()=>{const g=new THREE.CylinderGeometry(.006,.006,1,8);g.translate(0,-.5,0);return g}),std('#d8b43a',{roughness:.1,transparent:true,opacity:.85}));stream.visible=false;scene.add(stream);
+  buildFryer();HAND.R=buildHand(false);HAND.L=buildHand(true);away('R');away('L');for(const s of ['R','L'])HAND[s].cur.p.copy(HAND[s].tg.p);
+}
+function buildFryer(){
+  fryer=new THREE.Group();fryer.position.set(8,0,-.3);fryer.scale.setScalar(.82);scene.add(fryer);
+  const body=std('#232325',{roughness:.38,metalness:.15,side:THREE.DoubleSide}),grey=std('#3b3b3e',{roughness:.5,side:THREE.DoubleSide}),steel=std('#c3c6cb',{metalness:.9,roughness:.28});
+  me(new THREE.CylinderGeometry(.8,.82,.72,64,1,true,PI/2,PI),body,fryer).position.y=.36;
+  me(new THREE.CylinderGeometry(.78,.8,.66,64),body,fryer).position.y=1.05;
+  const top=me(new THREE.SphereGeometry(.78,64,16,0,PI*2,0,PI/2),body,fryer);top.scale.set(1,.14,1);top.position.y=1.38;
+  me(new THREE.TorusGeometry(.806,.01,8,80),steel,fryer).rotation.x=PI/2;fryer.children[3].position.y=.724;
+  DC=document.createElement('canvas');DC.width=256;DC.height=128;DT=new THREE.CanvasTexture(DC);DT.encoding=THREE.sRGBEncoding;
+  const disp=new THREE.Mesh(new THREE.CylinderGeometry(.802,.802,.28,24,1,true,-.36,.72),new THREE.MeshBasicMaterial({map:DT,toneMapped:false}));disp.position.y=1.06;fryer.add(disp);drawDisp();
+  drawer=new THREE.Group();fryer.add(drawer);
+  me(new THREE.CylinderGeometry(.81,.83,.7,64,1,true,-PI/2,PI),body,drawer).position.y=.36;
+  me(new THREE.CylinderGeometry(.62,.6,.34,48,1,true),grey,drawer).position.y=.46;
+  const fl=me(new THREE.CircleGeometry(.6,48),std('#ffffff',{map:TX.perf,roughness:.6}),drawer);fl.rotation.x=-PI/2;fl.position.y=.3;
+  me(new THREE.TorusGeometry(.62,.014,8,64),grey,drawer).rotation.x=PI/2;drawer.children[3].position.y=.63;
+  me(rbox(.13,.3,.09,.035,5),std('#18181a',{roughness:.35}),drawer).position.set(0,.42,.9);
+  me(rbox(.09,.05,.12,.015,3),steel,drawer).position.set(0,.55,.85);me(rbox(.09,.05,.12,.015,3),steel,drawer).position.set(0,.29,.85);
+}
+function drawDisp(){if(!DC)return;const x=DC.getContext('2d'),d=S.disp;x.fillStyle='#0b0b0c';x.fillRect(0,0,256,128);x.fillStyle='#f0f0ee';x.font='600 22px "Instrument Sans", sans-serif';x.textAlign='left';x.fillText(d.temp,22,36);x.textAlign='right';x.fillText(d.mode,234,36);x.font='600 60px "Instrument Sans", sans-serif';x.textAlign='center';x.fillText(d.time,128,104);DT.needsUpdate=true}
+let dispKey='';function setDisp(o){Object.assign(S.disp,o);const k=S.disp.temp+S.disp.time+S.disp.mode;if(k!==dispKey){dispKey=k;drawDisp()}}
+
+/* ---------- hands ---------- */
+function buildHand(mir){const root=new THREE.Group(),skin=MAT.skin;scene.add(root);
+  me(G('palm',()=>{const g=rbox(.28,.082,.31,.038,8),p=g.attributes.position;for(let i=0;i<p.count;i++){const z=p.getZ(i),x=p.getX(i),y=p.getY(i),t=Math.max(0,Math.min(1,(z+.1)/.26));p.setX(i,x*(1-.2*t));if(y>0)p.setY(i,y+.016*(1-Math.min(1,(x/.14)**2)))}return g}),skin,root);
+  me(G('then',()=>new THREE.SphereGeometry(1,20,14)),skin,root).scale.set(.06,.042,.1);root.children[1].position.set(-.1,-.018,.03);
+  const FD=[[-.098,[.108,.066,.056],.028],[-.033,[.118,.074,.06],.029],[.031,[.11,.07,.056],.027],[.092,[.086,.054,.048],.023]],f=[];
+  FD.forEach(([x,L,r])=>{const m=new THREE.Group();m.position.set(x,.006,-.14);root.add(m);me(fseg(r,r*.95,L[0]+r*.95),skin,m);
+    const p=new THREE.Group();p.position.z=-L[0];m.add(p);me(fseg(r*.95,r*.9,L[1]+r*.9),skin,p);
+    const d=new THREE.Group();d.position.z=-L[1];p.add(d);me(fseg(r*.9,r*.82,L[2]),skin,d);
+    const nl=me(G('nail'+r,()=>rbox(r*1.15,.006,L[2]*.5,.003,3)),MAT.nail,d);nl.position.set(0,r*.7,-L[2]*.64);nl.rotation.x=.06;f.push([m,p,d])});
+  const th=new THREE.Group();th.position.set(-.122,-.016,.02);th.rotation.order='YXZ';root.add(th);me(fseg(.034,.031,.105),skin,th);
+  const t1=new THREE.Group();t1.position.z=-.078;th.add(t1);me(fseg(.031,.027,.072),skin,t1);const tn=me(G('tnail',()=>rbox(.036,.006,.034,.003,3)),MAT.nail,t1);tn.position.set(0,.022,-.046);
+  const arm=new THREE.Group();arm.position.z=.13;arm.rotation.x=-.18;root.add(arm);
+  me(G('farm',()=>{const g=new THREE.LatheGeometry([[.06,0],[.064,.08],[.076,.35],[.09,.8],[.094,1.7]].map(a=>new THREE.Vector2(a[0],a[1])),24);g.rotateX(PI/2);g.scale(1.25,.8,1);return g}),skin,arm);
+  me(G('roll',()=>{const g=new THREE.TorusGeometry(.118,.03,10,28);g.scale(1.12,.92,1);return g}),MAT.sleeve,arm).position.z=.78;
+  me(G('slv',()=>{const g=new THREE.CylinderGeometry(.13,.125,1.6,24,1,true);g.rotateX(PI/2);g.translate(0,0,1.6);g.scale(1.1,.95,1);return g}),MAT.sleeve,arm);
+  root.scale.set(mir?-1:1,1,1);
+  const st=()=>({p:V(),yaw:0,pitch:0,roll:0,curl:.25,thumb:.2,point:0});
+  return {root,f,th,t1,cur:st(),tg:st()}}
+function H(s,o){const t=HAND[s]&&HAND[s].tg;if(!t)return;if(o.p)t.p.set(o.p[0],o.p[1],o.p[2]);for(const k of ['yaw','pitch','roll','curl','thumb','point'])if(o[k]!==undefined)t[k]=o[k]}
+function away(s){H(s,{p:[s==='R'?3:-3,1.3,2.4],yaw:s==='R'?PI/2:-PI/2,pitch:0,roll:0,curl:.25,thumb:.2,point:0})}
+const EX=[0,.05,.12,.2];
+function updHand(h,dt){const c=h.cur,t=h.tg,k=1-Math.exp(-dt*12);c.p.lerp(t.p,k);for(const n of ['yaw','pitch','roll','curl','thumb','point'])c[n]+=(t[n]-c[n])*k;
+  h.root.position.copy(c.p);h.root.rotation.set(c.pitch,c.yaw,c.roll,'YXZ');
+  h.f.forEach((f,i)=>{let cc=i===0?c.curl*(1-c.point):c.curl;cc=Math.min(1,cc+EX[i]*(1-cc)*.8);f[0].rotation.x=-cc*1.2;f[1].rotation.x=-cc*1.6;f[2].rotation.x=-cc*.95;f[0].rotation.y=(i-1.5)*.06*(1-cc)});
+  const q=c.thumb;h.th.rotation.set(-.12-.32*q,.62-.62*q,.45+.45*q);h.t1.rotation.x=-.12-.5*q}
+
+/* ---------- food ---------- */
+const TYPES={
+cubes(d,b){for(let i=0;i<6;i++)b.P(b.me(RB('cub',.13,.13,.13,.03,6),b.M),[(i%3-1)*.135,.065,(Math.floor(i/3)-.5)*.135,0,0,0],[-.3+i*.12,.085,0,(J(i)-.5)*.3,(J(i+1)-.5)*.3,(J(i+2)-.5)*.2]);b.skewer(.085)},
+logs(d,b){for(let i=0;i<4;i++)b.P(b.me(G('kef',()=>{const g=taper(.055,.052,.24);g.translate(0,-.12,0);g.rotateZ(PI/2);return g}),b.M),[(i%2-.5)*.05,.055+Math.floor(i/2)*.085,(i%2-.5)*.1,0,(i-1.5)*.2,0],[-.27+i*.18,.07,0,0,0,0]);b.skewer(.07)},
+dice(d,b){const s=d.sz,n=s<.09?12:6;for(let i=0;i<n;i++){let W,C;if(n===12){W=[(i%3-1)*s,s/2+Math.floor(i/6)*s,(Math.floor(i/3)%2-.5)*s];C=i<9?[(i%3-1)*s*1.05,s/2,(Math.floor(i/3)-1)*s*1.05]:[(i-10)*s*1.05,s*1.47,(J(i)-.5)*s*.4]}else{W=[(i%3-1)*s,s/2,(Math.floor(i/3)-.5)*s];C=[(i%3-1)*s*1.06,s/2,(Math.floor(i/3)-.5)*s*1.06]}
+  b.P(b.me(RB('dc'+s,s*.97,s*.97,s*.97,s*.2,5),b.M),[W[0],W[1],W[2],0,0,0],[C[0],C[1],C[2],0,(J(i)-.5)*.25,0])}},
+wings(d,b){for(let i=0;i<5;i++){const o=new THREE.Group();b.me(G('wg',()=>{const g=taper(.05,.044,.24);g.translate(0,-.12,0);g.rotateZ(PI/2);return g}),b.M,o);b.me(G('wk',()=>new THREE.SphereGeometry(.06,16,12)),b.M,o).position.x=-.11;
+  b.P(o,[(J(i)-.5)*.18,.05+(i>2?.08:0),(J(i+4)-.5)*.18,0,J(i+1)*6.28,0],i<3?[(J(i)-.5)*.04,.052,(i-1)*.105,0,i%2?PI+.12:.12,0]:[(i-3.5)*.12,.13,(i-3.5)*.03,0,.7+(i-3)*1.2,0])}},
+drum(d,b){const bone=b.cm('#efe6d2','#e8d8b8');for(let i=0;i<4;i++){const o=new THREE.Group();b.me(G('drm',()=>{const g=new THREE.LatheGeometry([[0,0],[.045,.008],[.072,.045],[.078,.09],[.062,.14],[.034,.18],[.02,.2],[0,.205]].map(a=>new THREE.Vector2(a[0],a[1])),18);g.rotateZ(-PI/2);g.translate(-.1,0,0);return g}),b.M,o);
+  const bn=b.me(G('bon',()=>{const g=new THREE.CylinderGeometry(.013,.013,.1,8);g.rotateZ(PI/2);return g}),bone,o);bn.position.x=.14;b.me(G('bkn',()=>new THREE.SphereGeometry(.022,10,8)),bone,o).position.x=.19;
+  b.P(o,[(J(i)-.5)*.16,.075+(i>1?.06:0),(J(i+3)-.5)*.16,0,J(i)*6.28,0],[(i%2?.03:-.03),.075,(i-1.5)*.13,0,i%2?PI:0,0])}},
+links(d,b){for(let i=0;i<3;i++)b.P(b.me(G('mer',()=>{const g=taper(.045,.045,.23);g.translate(0,-.115,0);g.rotateZ(PI/2);return g}),b.M),[-.225+i*.225,.045,0,0,0,0],[(J(i)-.5)*.04,.045,(i-1)*.095,0,(J(i+1)-.5)*.2,0])},
+chops(d,b){const bone=b.cm('#efe6d2','#e8d8b8'),fat=b.cm('#f3e6dc','#e2b98a');for(let i=0;i<4;i++){const o=new THREE.Group();b.me(RB('chm',.15,.05,.12,.022,5),b.M,o);b.me(RB('chf',.04,.046,.124,.018,4),fat,o).position.x=-.07;const bn=b.me(G('cbn',()=>{const g=new THREE.CylinderGeometry(.012,.012,.17,8);g.rotateZ(PI/2);return g}),bone,o);bn.position.x=.155;
+  b.P(o,[0,.1,(i-1.5)*.055,0,0,1.1],[0,.028+i*.004,(i-1.5)*.085,0,(i-1.5)*.12,0])}},
+steak(d,b){for(let i=0;i<6;i++)b.P(b.me(RB('stk',.06,.09,.3,.02,5),[b.F,b.F,b.M,b.M,b.M,b.M]),[-.15+i*.06,.045,0,0,0,0],[-.17+i*.065,.05,0,0,0,.55])},
+fillet(d,b){for(let i=0;i<2;i++)b.P(b.me(RB('fil',.22,.075,.26,.03,6),b.M),[i?.11:-.11,.0375,0,0,0,0],i?[.1,.05,.05,0,-.2,.06]:[-.09,.0375,-.03,0,.12,0])},
+shrimp(d,b){for(let i=0;i<6;i++)b.P(b.me(G('shr',()=>new THREE.TorusGeometry(.065,.028,12,18,PI*1.35)),b.M),[(J(i)-.5)*.16,.028+(i>3?.045:0),(J(i+6)-.5)*.16,-PI/2,0,J(i+3)*6.28],[-.19+i*.075,.03,Math.sin(i*.9)*.035,-PI/2,0,1.9])},
+fish(d,b){const eye=b.cm('#1e1b18','#1e1b18');for(let i=0;i<3;i++){const o=new THREE.Group();b.me(G('fb',()=>new THREE.SphereGeometry(.1,20,12)),b.M,o).scale.set(2.2,.72,.85);const t=b.me(G('ft',()=>new THREE.ConeGeometry(.075,.12,4)),b.M,o);t.position.x=.26;t.rotation.z=PI/2;t.scale.z=.3;b.me(G('fe',()=>new THREE.SphereGeometry(.016,8,6)),eye,o).position.set(-.16,.03,.06);
+  b.P(o,[0,.072,-.1+i*.1,0,0,0],[(i%2?.04:-.04),.072,(i-1)*.11,0,i%2?PI:0,0])}},
+slabs(d,b){for(let i=0;i<4;i++)b.P(b.me(RB('hal',.05,.1,.24,.014,5),b.M),[-.075+i*.05,.05,0,0,0,0],[-.11+i*.07,.042,0,0,0,PI/2-.32])},
+balls(d,b){const PP=[[-.11,-.06],[0,-.06],[.11,-.06],[-.055,.04],[.055,.04],[0,.13]];for(let i=0;i<6;i++){const m=b.me(G('fal',()=>new THREE.SphereGeometry(.056,18,14)),b.M);m.scale.y=.82;b.P(m,[(J(i)-.5)*.14,.046+(i>3?.07:0),(J(i+2)-.5)*.14,0,0,0],[PP[i][0],.046,PP[i][1],0,J(i)*6,0])}},
+wedges(d,b){const ang=PI/4,geo=G('wdg',()=>{const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.1,0);s.absarc(0,0,.1,0,ang-.04,false);s.lineTo(0,0);const g=new THREE.ExtrudeGeometry(s,{depth:.32,bevelEnabled:true,bevelThickness:.02,bevelSize:.015,bevelSegments:3,curveSegments:8});g.translate(0,0,-.16);g.rotateY(PI/2);return g});
+  for(let i=0;i<8;i++){const L=i<5?0:1,j=L?i-5:i;b.P(b.me(geo,b.M),[0,.1,0,i*ang,0,0],[(J(i)-.5)*.04,.105+L*.062,L?(j-1)*.076:(j-2)*.076,-PI/2-ang/2,i%2?PI:0,0])}},
+fries(d,b){for(let i=0;i<12;i++){const L=i<7?0:1,j=L?i-7:i;b.P(b.me(RB('fry',.058,.058,.38,.012,4),b.M),[(i%4-1.5)*.062,.031+Math.floor(i/4)*.062,0,0,0,0],[(L?(j-2)*.062:(j-3)*.062)+(J(i)-.5)*.01,.03+L*.058,(J(i+3)-.5)*.06,0,(J(i+1)-.5)*.1,0])}},
+halves(d,b){const r=d.r||.09,sc=r/.09,PP=[[-.17,-.075],[0,-.075],[.17,-.075],[-.085,.075],[.085,.075],[.255,.075]];for(let i=0;i<6;i++){const o=new THREE.Group();b.me(G('bh'+r,()=>new THREE.SphereGeometry(r,20,12,0,PI*2,0,PI/2)),b.M,o);b.me(G('bc'+r,()=>{const g=new THREE.CircleGeometry(r,20);g.rotateX(PI/2);return g}),b.F,o);
+  const j=Math.floor(i/2);b.P(o,[(-.2+j*.2)*sc,r,0,i%2?-PI/2:PI/2,0,0],[(PP[i][0]-.04)*sc,r,PP[i][1]*sc,PI,J(i)*6,0])}},
+gnocchi(d,b){for(let i=0;i<8;i++){const m=b.me(G('gno',()=>new THREE.SphereGeometry(.05,14,10)),b.M);m.scale.set(1.45,.85,1.05);b.P(m,[-.245+i*.07,.042,0,0,0,0],[(i%3-1)*.09,.042,(Math.floor(i/3)-1)*.07,0,(J(i)-.5)*.4,0])}},
+peas(d,b){for(let i=0;i<16;i++){const W=i<9?[(i%3-1)*.068,.034,(Math.floor(i/3)-1)*.068]:i<15?[((i-9)%3-1)*.068+.034,.09,(Math.floor((i-9)/3)-.5)*.068]:[0,.145,0];const C=i<12?[(i%4-1.5)*.069,.034,(Math.floor(i/4)-1)*.069]:[((i-12)%2-.5)*.069,.09,(Math.floor((i-12)/2)-.5)*.069];
+  b.P(b.me(G('pea',()=>new THREE.SphereGeometry(.034,12,10)),b.M),[W[0],W[1],W[2],0,0,0],[C[0],C[1],C[2],0,0,0])}},
+corn(d,b){for(let i=0;i<3;i++)b.P(b.me(G('crn',()=>new THREE.CylinderGeometry(.068,.068,.13,28)),[b.M,b.F,b.F]),[-.14+i*.14,.068,0,0,0,PI/2],[(J(i)-.5)*.03,.068,(i-1)*.15,0,(J(i+1)-.5)*.2,PI/2])},
+bread(d,b){for(let i=0;i<7;i++)b.P(b.me(G('brd',()=>{const g=new THREE.CylinderGeometry(.11,.11,.048,28);g.scale(1,1,.68);return g}),[b.M,b.F,b.F]),[-.18+i*.06,.11,0,0,0,PI/2],[-.15+i*.05,.07,0,0,0,.42])},
+rings(d,b){for(let i=0;i<6;i++){const s=.72+.28*Math.sin(i/5*PI),m=b.me(G('rng',()=>new THREE.TorusGeometry(.075,.026,14,32)),b.M);m.scale.setScalar(s);b.P(m,[-.13+i*.052,.101*s,0,0,PI/2,0],[-.15+i*.06,.035+(i%2)*.012,(i%2-.5)*.05,PI/2-.25,0,0])}},
+slices(d,b){const r=d.r,geo=G('sl'+r,()=>new THREE.CylinderGeometry(r,r,.058,32));for(let i=0;i<8;i++)b.P(b.me(geo,[b.M,b.F,b.F]),[-.2+i*.057,r,0,0,0,PI/2],[-.2+i*.055,r*Math.sin(.32)+.03,0,0,0,.32])},
+coins(d,b){const geo=G('coin',()=>new THREE.CylinderGeometry(1,1,.05,22));for(let i=0;i<9;i++){const r=.085-.005*i,m=b.me(geo,[b.M,b.F,b.F]);m.scale.set(r,1,r);b.P(m,[-.24+i*.06,r,0,0,0,PI/2],[-.17+(i%5)*.075+(i>4?.035:0),.055,i>4?.08:-.05,0,0,.3])}},
+peppers(d,b){const R_=.14,a=PI/4,cx=R_*Math.sin(a/2),cz=R_*Math.cos(a/2),geo=G('pep',()=>{const g=new THREE.CylinderGeometry(R_,R_,.3,6,1,true,0,a-.03);g.translate(-cx,0,-cz);return g});
+  for(let i=0;i<8;i++){const y=i*a;b.P(b.me(geo,b.M),[cx*Math.cos(y)+cz*Math.sin(y),.15,-cx*Math.sin(y)+cz*Math.cos(y),0,y,0],[(J(i)-.5)*.03,.03,(i-3.5)*.048,-PI/2,(J(i+1)-.5)*.12,PI/2])}},
+florets(d,b){const hs=d.hs||1,sg=G('fst',()=>new THREE.CylinderGeometry(.022,.032,.13,10)),hg=G('fhd',()=>new THREE.SphereGeometry(.055,14,10)),sm=b.cm(d.stem,d.stem);
+  for(let i=0;i<7;i++){const o=new THREE.Group();b.me(sg,sm,o).position.y=.065;[[-.035,.15,0],[.035,.15,.01],[0,.16,-.035],[0,.17,.03]].forEach(p=>{const h=b.me(hg,b.M,o);h.position.set(p[0]*hs,p[1],p[2]*hs);h.scale.setScalar(hs)});
+    const th=(i-1)*PI/3;b.P(o,i?[Math.cos(th)*.1,0,Math.sin(th)*.1,Math.sin(th)*.45,0,-Math.cos(th)*.45]:[0,.03,0,0,0,0],i?[Math.cos(th)*.115*hs,0,Math.sin(th)*.115*hs,Math.sin(th)*.15,0,-Math.cos(th)*.15]:[0,.02,0,0,0,0])}},
+mush(d,b){const st=b.cm('#f1e6d3','#c49a6c'),gl=b.cm('#9b7f63','#6b4e34');for(let i=0;i<6;i++){const o=new THREE.Group();b.me(G('mst',()=>new THREE.CylinderGeometry(.03,.036,.08,12)),st,o).position.y=.04;const cp=b.me(G('mcp',()=>new THREE.SphereGeometry(.085,20,10,0,PI*2,0,PI/2)),b.M,o);cp.position.y=.07;cp.scale.y=.75;const gi=b.me(G('mgl',()=>{const g=new THREE.CircleGeometry(.083,20);g.rotateX(PI/2);return g}),gl,o);gi.position.y=.07;
+  const a=i/4*PI*2;b.P(o,i<4?[Math.cos(a)*.1,0,Math.sin(a)*.1,0,a,0]:[(i-4.5)*.07,.06,0,.3,i,.2],[(i%3-1)*.155,0,(Math.floor(i/3)-.5)*.15,0,J(i)*6,0])}},
+tom(d,b){const cal=b.cm('#4f8a2b','#3e6b22');for(let i=0;i<7;i++){const o=new THREE.Group();b.me(G('tm',()=>new THREE.SphereGeometry(.065,20,14)),b.M,o).position.y=.065;const c=b.me(G('tcal',()=>new THREE.ConeGeometry(.03,.02,5)),cal,o);c.position.y=.13;
+  const a=i/6*PI*2;b.P(o,i<6?[Math.cos(a)*.12,0,Math.sin(a)*.12,0,a,0]:[0,.09,0,0,0,0],i<6?[Math.cos(a+.3)*.132,0,Math.sin(a+.3)*.132,0,a,0]:[0,0,0,0,0,0])}},
+beans(d,b){for(let i=0;i<12;i++)b.P(b.me(G('bean',()=>{const g=taper(.013,.011,.3,10);g.translate(0,-.15,0);g.rotateZ(PI/2);return g}),b.M),[0,.013+Math.floor(i/4)*.024,(i%4-1.5)*.026,0,(J(i)-.5)*.1,0],[(J(i)-.5)*.04,.013+(i%2)*.02,(i-5.5)*.028,0,(i-5.5)*.035,0])},
+spears(d,b){const tip=b.cm('#4d7a2a','#3d5f22');for(let i=0;i<7;i++){const o=new THREE.Group();b.me(G('asp',()=>{const g=taper(.02,.017,.42,12);g.translate(0,-.21,0);g.rotateZ(PI/2);return g}),b.M,o);const t=b.me(G('ast',()=>new THREE.SphereGeometry(.024,14,10)),tip,o);t.position.x=-.2;t.scale.set(1.8,1,1);
+  b.P(o,[0,.02+Math.floor(i/3)*.035,(i%3-1)*.04,0,0,0],[(J(i)-.5)*.06,.021,(i-3)*.045,0,(J(i+1)-.5)*.08,0])}}};
+function makeItem(def){if(!has3D)return null;const g=new THREE.Group(),mats=[],pcs=[];
+  const cm=(r,c,o={})=>{const m=std(r,Object.assign({map:TX.speck,bumpMap:TX.speck,bumpScale:.002,roughness:.62},o));m.userData={r:lin(r),c:lin(c)};mats.push(m);return m};
+  const M=cm(def.raw,def.ck,def.tex?{map:TX[def.tex]}:def.side?{side:def.side}:{}),F=def.f1?cm(def.f1,def.f2,def.t==='bread'?{map:TX.crumb}:{}):M;let ex=null;
+  const b={M,F,cm,me,P:(o,W,C)=>{o.rotation.order='YXZ';g.add(o);pcs.push({o,W,C,p:0,pt:0})},skewer:y=>{ex=me(G('skw',()=>{const s=new THREE.CylinderGeometry(.01,.01,.9,8);s.rotateZ(PI/2);return s}),cm('#d8bd8c','#c9a46a'));ex.position.y=y;g.add(ex)}};
+  TYPES[def.t](def,b);const it={def,g,pcs,mats,ex,dirty:true,toss:!!TOSS[def.t]};lay(it,0);return it}
+const ez=k=>k<.5?2*k*k:1-((-2*k+2)**2)/2;
+function lay(it,dt){let any=false,sum=0;for(const q of it.pcs){if(q.p!==q.pt){q.p+=Math.sign(q.pt-q.p)*Math.min(Math.abs(q.pt-q.p),dt*3);any=true}
+  const e=ez(q.p),W=q.W,C=q.C;q.o.position.set(W[0]+(C[0]-W[0])*e,W[1]+(C[1]-W[1])*e+Math.sin(PI*q.p)*.07,W[2]+(C[2]-W[2])*e);q.o.rotation.set(W[3]+(C[3]-W[3])*e,W[4]+(C[4]-W[4])*e,W[5]+(C[5]-W[5])*e);sum+=q.p}
+  if(it.ex)it.ex.scale.setScalar(Math.max(.001,ez(Math.min(1,sum/it.pcs.length*1.2))));it.dirty=any||dt===0}
+function setAll(it,v){if(!it)return;it.pcs.forEach(q=>{q.p=q.pt=v});lay(it,0)}
+function setCook(it,t){if(!it)return;for(const m of it.mats){m.color.copy(m.userData.r).lerp(m.userData.c,t);m.roughness=.62-.22*t}}
+function kill(o){if(!o)return;for(let i=TW.length-1;i>=0;i--)if(TW[i].o===o)TW.splice(i,1);if(o.parent)o.parent.remove(o);o.traverse(c=>{if(c.material&&!c.userData.keep)[].concat(c.material).forEach(m=>m.dispose())})}
+
+/* tweens + particles */
+const TW=[],PT=[];
+const eio=k=>k<.5?4*k*k*k:1-((-2*k+2)**3)/2,eob=k=>{const c=1.2;return 1+(c+1)*((k-1)**3)+c*((k-1)**2)};
+function tween(o,{to,dur=.7,arc=0,delay=0,scale,ry,done}={}){if(!o)return;TW.push({o,f:o.position.clone(),to:(to||o.position).clone(),dur,arc,t:-delay,s0:o.scale.x,s1:scale===undefined?o.scale.x:scale,r0:o.rotation.y,r1:ry===undefined?o.rotation.y:ry,done})}
+function emit(p,{n=4,c='#fff',s=.03,v=[0,1,0],spread=.4,life=1,g=-3,grow=0,fade=1}={}){if(!has3D)return;
+  for(let i=0;i<n;i++){if(PT.length>180){const o=PT.shift();scene.remove(o.m);o.m.material.dispose()}
+    const m=new THREE.Mesh(G('ps',()=>new THREE.SphereGeometry(1,6,5)),new THREE.MeshBasicMaterial({color:lin(c),transparent:true,depthWrite:false}));m.position.copy(p);m.scale.setScalar(s);scene.add(m);
+    PT.push({m,vx:v[0]+(Math.random()-.5)*spread,vy:v[1]+(Math.random()-.5)*spread,vz:v[2]+(Math.random()-.5)*spread,life:life*(.8+Math.random()*.4),age:0,g,grow,s,fade})}}
+function steam(p,n=1){emit(p,{n,c:'#ffffff',s:.04,v:[0,.4,0],spread:.12,g:0,life:1.5,grow:1.4,fade:1})}
+
+/* ---------- layouts ---------- */
+const PLS=[[-.02,.034,.3],[-.3,.034,-.19],[.33,.034,-.21]],PLR=[-.1,.4,.15],PSC=1.26,BOARD=[[-.7,.06,0],[0,.06,0],[.7,.06,0]],BASK=[[0,.305,-.25],[-.26,.305,.18],[.26,.305,.18]];
+const POS={plate:{center:[0,0,0],hide:[-7,0,0],side:[-1.05,0,.32]},board:{prep:[0,0,0],side:[-1.3,0,.28],hide:[-8,0,0]},fryer:{side:[1.15,0,-.45],center:[0,0,-.25],hide:[8,0,-.3]}};
+const OBJ=[];function goto(o,name,key){if(!o)return;let e=OBJ.find(x=>x.o===o);if(!e){e={o,t:V()};OBJ.push(e)}e.t.set(...POS[key][name])}
+const SH={compose:{t:[0,.09,.02],o:[0,1.22,1.98]},prep:{t:[0,.12,.05],o:[0,1.5,1.85]},transfer:{t:[-.05,.42,-.05],o:[0,2.1,3.3]},fryer:{t:[0,.55,.1],o:[0,1.55,2.5]},final:{t:[0,.09,.02],o:[0,1.15,1.85]}};
+function herbsOn(par,n,instant){if(!has3D)return;par.updateMatrixWorld(true);const rc=new THREE.Raycaster(),targets=[];['p','s'].forEach(k=>S.items[k]&&targets.push(S.items[k].g));
+  for(let i=0;i<n*3&&S.herbs.length<n;i++){const c=PLS[i%2];const w=par.localToWorld(V(c[0]+(Math.random()-.5)*.42,2,c[2]+(Math.random()-.5)*.3));rc.set(w,V(0,-1,0));const hit=rc.intersectObjects(targets,true)[0];if(!hit)continue;
+    const h=me(G('herb',()=>new THREE.BoxGeometry(.026,.005,.018)),MAT.herb);h.userData.keep=1;h.rotation.set(Math.random()*.4,Math.random()*6,0);
+    h.scale.setScalar(1.3);if(instant){h.position.copy(par.worldToLocal(hit.point.clone().add(V(0,.004,0))));par.add(h)}else{scene.add(h);h.position.copy(hit.point).add(V(0,.4,0));tween(h,{to:hit.point.clone().add(V(0,.004,0)),dur:.4,delay:S.herbs.length*.05,done:()=>par.attach(h)})}S.herbs.push(h)}}
+function makeLemon(){const m=me(G('lem',()=>{const s=new THREE.Shape(),a=.95;s.moveTo(0,0);s.lineTo(.15,0);s.absarc(0,0,.15,0,a,false);s.lineTo(0,0);const g=new THREE.ExtrudeGeometry(s,{depth:.09,bevelEnabled:true,bevelThickness:.015,bevelSize:.012,bevelSegments:3,curveSegments:10});g.translate(-.06,-.06,-.045);return g}),MAT.lemon);m.userData.keep=1;m.rotation.set(-PI/2,.9,0);return m}
+function clearPlate(){KEYS.forEach(k=>{if(S.items[k])kill(S.items[k].g);S.items[k]=null});S.herbs.forEach(h=>kill(h));S.herbs=[];if(S.lemon)kill(S.lemon);S.lemon=null}
+function placeOnPlate(it,i,pop){it.g.position.set(...PLS[i]);it.g.rotation.y=PLR[i];it.g.scale.setScalar(pop?.001:PSC);plateG.add(it.g);if(pop)tween(it.g,{scale:PSC,dur:.4})}
+function buildPlated(only){if(!has3D)return;if(!only)clearPlate();
+  KEYS.forEach((k,i)=>{if(only&&only!==k)return;if(S.items[k])kill(S.items[k].g);const it=makeItem(find(k));setAll(it,1);setCook(it,1);placeOnPlate(it,i,!!only);S.items[k]=it});
+  S.herbs.forEach(h=>kill(h));S.herbs=[];if(!S.lemon){S.lemon=makeLemon();S.lemon.position.set(.6,.05,.14);S.lemon.scale.setScalar(1.25);plateG.add(S.lemon)}
+  if(only)setTimeout(()=>{if(S.phase==='compose'||S.phase==='done')herbsOn(plateG,9,true)},440);else herbsOn(plateG,9,true)}
+
+/* ---------- making timeline ---------- */
+let TL=null,VW=300,VH=300;
+const rx=x=>Math.round(x*50)/50,wpos=o=>o.getWorldPosition(V());
+function chopStep(it){return {ph:0,lab:'Chopping the '+lo(it.def),d:2.2,
+  s(){S.knife=1;const xs=[...new Set(it.pcs.map(q=>rx(q.W[0])))].sort((a,b)=>b-a),ch=[];
+    if(xs.length>1){const L=xs.length-1,n=Math.min(L,6);for(let c=0;c<n;c++)ch.push({b:0,q:[]});xs.forEach((x,j)=>{const c=Math.min(n-1,Math.floor(j*n/L));ch[c].q.push(...it.pcs.filter(q=>rx(q.W[0])===x));if(j<L)ch[c].b=(x+xs[j+1])/2})}
+    else{const n=Math.min(6,it.pcs.length);for(let c=0;c<n;c++)ch.push({b:c%2?.05:-.05,q:[]});it.pcs.forEach((q,j)=>ch[j%n].q.push(q))}
+    this.ch=ch;this.done=0;this.top=new THREE.Box3().setFromObject(it.g).max.y;this.c=wpos(it.g);this.sc=it.g.scale.x},
+  u(k,t){const n=this.ch.length,t0=.5,span=1.4/n,top=this.top,c=this.c,lowY=.245;let x=c.x+this.ch[0].b*this.sc,y=top+.3;
+    if(t>=t0){const j=Math.min(n-1,Math.floor((t-t0)/span)),u=Math.min(1,(t-t0-j*span)/span);x=c.x+this.ch[j].b*this.sc;
+      if(t<t0+n*span){const bump=u<.4?u/.4:1-(u-.4)/.6;y=top+.3-(top+.3-lowY)*bump}else y=top+.34;
+      while(this.done<n&&(this.done<j||(this.done===j&&u>=.4))){this.ch[this.done].q.forEach(q=>q.pt=1);it.dirty=true;this.done++;tok()}}
+    H('R',{p:[x,y,c.z+.34],yaw:PI/2,pitch:0,roll:0,curl:.95,thumb:.85,point:0});
+    if(t<2.05)H('L',{p:[Math.min(x-.36,c.x-.06),top+.075,c.z+.02],yaw:-PI/2,pitch:-.12,roll:0,curl:.55,thumb:.35,point:0});else away('L')}}}
+function tossStep(it){return {ph:0,lab:'Preparing the '+lo(it.def),d:1.7,
+  s(){S.knife=0;this.q=it.pcs.slice().sort((a,b)=>b.W[0]-a.W[0]);this.c=wpos(it.g);this.top=new THREE.Box3().setFromObject(it.g).max.y;this.r=0},
+  u(k,t){const c=this.c,u=Math.max(0,Math.min(1,(t-.35)/1));H('R',{p:[c.x+.36-.72*u,this.top+.11,c.z+.04],yaw:PI/2,pitch:-.15,roll:.25,curl:.18,thumb:.15,point:0});away('L');
+    const want=Math.round(u*this.q.length);while(this.r<want){this.q[this.r].pt=1;this.r++;it.dirty=true;if(this.r%2)noise(.05,.015)}}}}
+function seasonStep(f){return {ph:1,lab:'Seasoning: '+f.n.toLowerCase()+' and olive oil',d:2.8,
+  s(){away('L');this.n=0},
+  u(k,t){if(t>.25)S.knife=0;
+    if(t>.45&&t<1.75){const u=(t-.45)/1.3,x=.85-1.7*u;H('R',{p:[x,.78+Math.sin(t*22)*.02,.05],yaw:PI/2,pitch:-.35,roll:0,curl:.5,thumb:1,point:0});
+      if(t>.6){const ft=HAND.R.f[0][2].getWorldPosition(vU);emit(ft.clone().add(V(0,-.03,0)),{n:2,c:Math.random()<.7?f.c:'#f4efe4',s:.01,v:[0,-1,0],spread:.3,g:-4,life:.7});if((this.n++)%14===0)noise(.08,.015)}}else if(t>=1.75)away('R');
+    if(t>1.1&&t<2.6){S.bottle=1;const u=Math.min(1,(t-1.1)/1.35),x=-.85+1.7*u;H('L',{p:[x,1.02,-.05],yaw:-PI/2,pitch:0,roll:0,curl:.8,thumb:.7,point:0});S.pour=t>1.35&&t<2.35?1:0}else{S.pour=0;if(t>=2.6)away('L')}}}}
+function transferStep(its){return {ph:2,lab:'Into the air fryer basket',d:3.6,
+  s(){S.bottle=0;S.pour=0;S.shot='transfer';goto(board,'side','board');goto(fryer,'side','fryer');S.drawer=1;away('L');away('R');this.tr=[0,0,0];noise(.25,.02)},
+  u(k,t){let hand=null;its.forEach((it,i)=>{const ti=1.15+i*.72;if(t>=ti&&!this.tr[i]){this.tr[i]=1;if(it){scene.attach(it.g);tween(it.g,{to:drawer.localToWorld(V(...BASK[i])),dur:.6,arc:.5,scale:.55,ry:0,done:()=>drawer.attach(it.g)})}noise(.1,.02)}
+      if(it&&t>ti-.3&&t<ti+.6)hand=it});
+    if(hand){const p=wpos(hand.g);H('R',{p:[p.x+.05,p.y+.28,p.z+.1],yaw:PI/2,pitch:-.3,roll:0,curl:.45,thumb:.45,point:0})}else if(t>1)away('R')}}}
+function cookStep(part,M){return {ph:2,lab:'Air frying at 200°C',d:part?2.6:3.3,
+  s(){S.drawer=0;if(!part){goto(board,'hide','board');goto(fryer,'center','fryer');S.shot='fryer';setDisp({mode:'',time:fmt(M*60)});this.pr=0}else setDisp({mode:''});away('L')},
+  u(k,t){if(!part){const dp=fryer.localToWorld(V(.05,1.06,.8));if(t>.75&&t<1.6){const pk=t>1.05&&t<1.25?.06:0;H('R',{p:[dp.x+(.5-pk)*.78,dp.y+.04,dp.z+(.5-pk)*.62],yaw:.9,pitch:-.1,roll:0,curl:.85,thumb:.6,point:1});if(t>1.08&&!this.pr){this.pr=1;snd(1250,.08,'square',.025)}}else away('R');
+      if(t>1.2)S.cookT=Math.min(.5,(t-1.2)/(this.d-1.2)*.5)}else S.cookT=.5+.5*k;
+    if(t>1.2||part)setDisp({time:fmt(Math.ceil(M*60*(1-S.cookT)))});
+    if(Math.random()<.1)steam(fryer.localToWorld(V((Math.random()-.5)*.4,1.45,-.45)))}}}
+function shakeStep(){return {ph:2,lab:'Shaking the basket',d:2.2,
+  s(){S.drawer=1;setDisp({mode:'SHAKE'});noise(.25,.02)},
+  u(k,t){const hw=drawer.localToWorld(V(0,.42,.95));if(t>.35&&t<1.85)H('R',{p:[hw.x+.3,hw.y+.04,hw.z+.25],yaw:.9,pitch:.05,roll:0,curl:.85,thumb:.7,point:0});else away('R');
+    if(t>.7&&t<1.5){S.shake=Math.sin(t*36)*.06;KEYS.forEach((kk,i)=>{const it=S.items[kk];if(it&&it.g.parent===drawer)it.g.position.y=BASK[i][1]+Math.abs(Math.sin(t*36+i*2))*.05});if(Math.random()<.3)noise(.05,.025)}
+    else{S.shake=0;KEYS.forEach((kk,i)=>{const it=S.items[kk];if(it&&it.g.parent===drawer)it.g.position.y=BASK[i][1]})}
+    if(t>1.55)S.drawer=0}}}
+function doneStep(){return {ph:2,lab:'Golden and crisp',d:1.4,s(){ding();setDisp({mode:'DONE',time:'0:00'});S.drawer=1;S.cookT=1;setTimeout(()=>{for(let i=0;i<10;i++)steam(drawer.localToWorld(V((Math.random()-.5)*.6,.6,(Math.random()-.5)*.5)))},300)},u(){}}}
+function plateStep(its){return {ph:3,lab:'Plating',d:3.6,
+  s(){plateG.rotation.y=0;goto(fryer,'side','fryer');goto(plateG,'side','plate');S.shot='transfer';this.tr=[0,0,0];setDisp({mode:'',time:'0:00'})},
+  u(k,t){let hand=null;its.forEach((it,i)=>{const ti=1.1+i*.75;if(t>=ti&&!this.tr[i]){this.tr[i]=1;if(it){scene.attach(it.g);tween(it.g,{to:plateG.localToWorld(V(...PLS[i])),dur:.65,arc:.45,scale:PSC,ry:PLR[i],done:()=>plateG.attach(it.g)})}noise(.08,.015)}
+      if(it&&t>ti-.3&&t<ti+.6)hand=it});
+    if(hand){const p=wpos(hand.g);H('R',{p:[p.x+.06,p.y+.3,p.z+.1],yaw:PI/2,pitch:-.3,roll:0,curl:.45,thumb:.45,point:0})}else if(t>1)away('R')}}}
+function garnishStep(){return {ph:3,lab:'Lemon and parsley',d:2.3,
+  s(){S.lemon=makeLemon();scene.add(S.lemon);S.lemon.position.set(2.6,1.3,2);tween(S.lemon,{to:plateG.localToWorld(V(.6,.05,.14)),scale:1.25,dur:.8,arc:.3,delay:.15,done:()=>plateG.attach(S.lemon)});this.h=0},
+  u(k,t){const pp=wpos(plateG);if(t<1.05){const l=S.lemon.position;H('R',{p:[l.x+.05,l.y+.18,l.z+.1],yaw:PI/2,pitch:-.25,roll:0,curl:.6,thumb:.9,point:0})}
+    else if(t<2){const u=(t-1.05)/.95,x=pp.x+.3-.6*u;H('R',{p:[x,.8,pp.z+.05],yaw:PI/2,pitch:-.35,roll:0,curl:.5,thumb:1,point:0});if(!this.h){this.h=1;herbsOn(plateG,9,false)}}else away('R')}}}
+function finalStep(){return {ph:3,lab:'Ready',d:1.3,s(){goto(fryer,'hide','fryer');goto(plateG,'center','plate');S.shot='final';S.drawer=0;away('L');away('R')},u(){}}}
+const fmt=s=>Math.floor(s/60)+':'+String(Math.max(0,s%60)).padStart(2,'0');
+
+function play(){if(!has3D){S.phase='done';renderDone();return}
+  S.phase='making';S.spin=0;S.cookT=0;S.knife=0;S.bottle=0;S.pour=0;S.drawer=0;clearPlate();plateG.rotation.y=0;
+  const r=recipe();goto(plateG,'hide','plate');board.position.set(6,0,0);goto(board,'prep','board');goto(fryer,'hide','fryer');S.shot='prep';away('L');away('R');
+  const its=KEYS.map((k,i)=>{const it=makeItem(find(k));setCook(it,0);setAll(it,0);it.g.position.set(...BOARD[i]);it.g.scale.setScalar(.001);board.add(it.g);S.items[k]=it;tween(it.g,{scale:1.05,dur:.5,delay:.6+i*.15});return it});
+  const steps=[{ph:0,lab:'Laying out the ingredients',d:1.5,s(){},u(){}}];its.forEach(it=>steps.push(it.toss?tossStep(it):chopStep(it)));
+  steps.push(seasonStep(r.f),transferStep(its),cookStep(0,r.M),shakeStep(),cookStep(1,r.M),doneStep(),plateStep(its),garnishStep(),finalStep());
+  TL={steps,i:0,t:0,el:0,tot:steps.reduce((a,s)=>a+s.d,0)};steps[0].s();renderMaking()}
+function finishNow(){TL=null;S.phase='done';if(has3D){buildPlated();goto(plateG,'center','plate');goto(board,'hide','board');goto(fryer,'hide','fryer');OBJ.forEach(e=>e.o.position.copy(e.t));S.drawer=0;away('L');away('R');S.knife=S.bottle=S.pour=0;S.shot='final';plateG.rotation.y=0}
+  S.spin=1;renderDone()}
+function tick(dt){if(!TL)return;const st=TL.steps[TL.i];TL.t+=dt;TL.el+=dt;st.u(Math.min(1,TL.t/st.d),TL.t);
+  if(TL.t>=st.d){TL.i++;TL.t=0;if(TL.i>=TL.steps.length){TL=null;S.phase='done';S.spin=1;renderDone();return}TL.steps[TL.i].s();updMaking()}
+  const b=$('#mkb');if(b&&TL)b.style.width=Math.min(100,TL.el/TL.tot*100)+'%'}
+
+/* ---------- panel ---------- */
+const lockSVG=on=>`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="${on?'M8 11V8a4 4 0 0 1 8 0v3':'M8 11V8a4 4 0 0 1 7.6-1.7'}"/></svg>`;
+function row(k,lab,name,col,on,i,n){return `<div class="slot"><span class="sw" style="background:${col}"></span><div class="sl"><small>${lab} · ${i} of ${n}</small><b>${esc(name)}</b></div><button class="ib" data-act="prev" data-k="${k}" aria-label="Previous ${lab.toLowerCase()}">‹</button><button class="ib" data-act="next" data-k="${k}" aria-label="Next ${lab.toLowerCase()}">›</button><button class="ib${on?' on':''}" data-act="lock" data-k="${k}" aria-pressed="${on}" aria-label="Keep this ${lab.toLowerCase()} when suggesting">${lockSVG(on)}</button></div>`}
+function keepScroll(f){const o=P.querySelector('.pscroll'),y=o?o.scrollTop:0;f();const n=P.querySelector('.pscroll');if(n)n.scrollTop=y}
+function tlHTML(r){return `<div class="tl" role="img" aria-label="Air fryer timeline">${r.ord.map(x=>`<div class="tr"><span>${esc(x.n)}</span><div class="tb"><i style="left:${(r.M-x.min)/r.M*100}%;width:${x.min/r.M*100}%;background:${swc(x)}"></i><u style="left:50%"></u></div><b>${x.min} min</b></div>`).join('')}<div class="tx"><span>0</span><span>shake</span><span>${r.M} min</span></div></div>`}
+function renderCompose(){keepScroll(()=>{const r=recipe();
+  P.innerHTML=`<div class="pscroll"><h2 class="ph">Compose your plate</h2><p class="hint">Choose one of each. Everything is cooked in the air fryer.</p>
+  ${KEYS.map(k=>{const L=ITEMS[k],d=find(k);return row(k,CAT[k],d.n,swc(d),S.lock[k],L.indexOf(d)+1,L.length)}).join('')}${row('f','Flavour',r.f.n,r.f.c,S.lock.f,S.flav+1,FLAV.length)}
+  <article class="card rc"><h3>${esc(r.title)}</h3><ul class="meta"><li>Serves 2</li><li>${r.M} min at 200°C</li></ul>${tlHTML(r)}</article></div>
+  <div class="pact"><button class="btn alt" data-act="shuf">Suggest</button><button class="btn big" data-act="go">Air fry it</button></div>`})}
+const PHASES=['Prepare','Season','Air fry','Plate'];
+function renderMaking(){P.innerHTML=`<div class="pscroll"><h2 class="ph" id="mkh"></h2><p class="hint">${esc(recipe().title)}</p><div class="bar"><i id="mkb"></i></div><ol class="phases" id="mkp">${PHASES.map((p,i)=>`<li><i>${i+1}</i>${p}</li>`).join('')}</ol></div><div class="pact"><button class="btn alt" data-act="skip">Skip to the recipe</button></div>`;updMaking()}
+function updMaking(){if(!TL)return;const st=TL.steps[TL.i];const h=$('#mkh');if(h)h.textContent=st.lab;document.querySelectorAll('#mkp li').forEach((li,i)=>{li.className=i<st.ph?'done':i===st.ph?'now':'';li.firstChild.textContent=i<st.ph?'✓':String(i+1)})}
+function renderDone(){const r=recipe();P.innerHTML=`<div class="pscroll rc"><h2 class="ph">Recipe</h2><h3 class="rt" style="margin-top:8px">${esc(r.title)}</h3>
+  <ul class="meta"><li>Serves 2</li><li>Prep ${r.prep} min</li><li>Air fry ${r.M} min</li><li>200°C</li></ul>
+  <h4>Air fryer timeline</h4>${tlHTML(r)}
+  <h4>Ingredients</h4><ul>${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <h4>Method</h4><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <p class="small">Small basket? Cook in two batches and keep the first one warm in a low oven.</p></div>
+  <div class="pact"><button class="btn alt" data-act="copy">Copy recipe</button><button class="btn alt" data-act="again">Watch again</button><button class="btn" data-act="new">New plate</button></div>`}
+function recipeText(){const r=recipe();return [r.title,`Serves 2 · Prep ${r.prep} min · Air fry ${r.M} min at 200°C`,'','Ingredients',...r.ing.map(x=>'- '+x),'','Method',...r.steps.map((x,i)=>`${i+1}. ${x}`)].join('\n')}
+function toCompose(){S.phase='compose';S.spin=1;if(has3D&&!S.items.p)buildPlated();renderCompose()}
+function cycle(k,dir){if(k==='f'){S.flav=(S.flav+dir+FLAV.length)%FLAV.length}else{const L=ITEMS[k],i=L.findIndex(x=>x.id===S.combo[k]);S.combo[k]=L[(i+dir+L.length)%L.length].id;buildPlated(k)}renderCompose();snd(640+dir*40,.05,'sine',.03)}
+function suggest(){const ks=KEYS.filter(k=>!S.lock[k]);ks.forEach(k=>{let n;do n=pick(ITEMS[k]).id;while(n===S.combo[k]);S.combo[k]=n});if(!S.lock.f){let f;do f=Math.floor(Math.random()*FLAV.length);while(f===S.flav);S.flav=f}
+  if(ks.length===3)buildPlated();else ks.forEach(k=>buildPlated(k));renderCompose();snd(520,.1,'sine',.04,200)}
+P.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,k=b.dataset.k;
+  if(a==='prev'||a==='next')cycle(k,a==='next'?1:-1);else if(a==='lock'){S.lock[k]=!S.lock[k];renderCompose()}else if(a==='shuf')suggest();
+  else if(a==='go'||a==='again'){snd(880,.06,'sine',.03);play()}else if(a==='skip')finishNow();else if(a==='new'){S.phase='compose';renderCompose()}
+  else if(a==='copy'){try{navigator.clipboard.writeText(recipeText()).then(()=>{b.textContent='Copied'},()=>{b.textContent='Copy not allowed'})}catch(err){b.textContent='Copy not allowed'}}});
+
+/* ---------- loop ---------- */
+function size(){VW=stage.clientWidth||300;VH=stage.clientHeight||300;if(has3D){R.setSize(VW,VH,false);cam.aspect=VW/VH;cam.updateProjectionMatrix()}}
+const ro=new ResizeObserver(size);ro.observe(stage);
+let last=0,time=0;
+function draw(dt){
+  const sh=SH[S.shot],a=VW/VH,k=(a<1.5?Math.min(2.2,1.5/a):1),l=RM?1:1-Math.exp(-dt*2.4);
+  goalT.set(sh.t[0],sh.t[1],sh.t[2]);goalP.set(sh.t[0]+sh.o[0]*k,sh.t[1]+sh.o[1]*k,sh.t[2]+sh.o[2]*k);camT.lerp(goalT,l);cam.position.lerp(goalP,l);cam.lookAt(camT);
+  const ol=1-Math.exp(-dt*4.5);OBJ.forEach(e=>e.o.position.lerp(e.t,ol));
+  if(S.spin&&!RM)plateG.rotation.y+=dt*.18;
+  drawer.position.z+=(S.drawer*.95+S.shake-drawer.position.z)*Math.min(1,dt*9);
+  updHand(HAND.R,dt);updHand(HAND.L,dt);
+  knife.visible=!!S.knife;if(S.knife)knife.position.copy(HAND.R.root.position).add(vT.set(0,-.115,0));
+  bottle.visible=!!S.bottle;if(S.bottle){bottle.position.copy(HAND.L.root.position).add(vT.set(.02,-.08,0));bottle.rotation.z+=((S.pour?-2:0)-bottle.rotation.z)*Math.min(1,dt*6)}else bottle.rotation.z=0;
+  stream.visible=!!(S.bottle&&S.pour&&bottle.rotation.z<-1.5);if(stream.visible){bottle.updateMatrixWorld();const sp=bottle.localToWorld(vU.set(0,.18,0));stream.position.copy(sp);stream.scale.set(1,Math.max(.05,sp.y-.1),1)}
+  if(TL&&S.cookT>0)KEYS.forEach(kk=>setCook(S.items[kk],Math.min(1,S.cookT*1.05)));
+  KEYS.forEach(kk=>{const it=S.items[kk];if(it&&it.dirty)lay(it,dt)});
+  for(let i=TW.length-1;i>=0;i--){const w=TW[i];w.t+=dt;if(w.t<0)continue;const q=Math.min(1,w.t/w.dur);w.o.position.lerpVectors(w.f,w.to,eio(q));w.o.position.y+=w.arc*4*q*(1-q);w.o.scale.setScalar(Math.max(.001,w.s0+(w.s1-w.s0)*eob(q)));if(w.r1!==w.r0)w.o.rotation.y=w.r0+(w.r1-w.r0)*eio(q);if(q>=1){TW.splice(i,1);if(w.done)w.done()}}
+  for(let i=PT.length-1;i>=0;i--){const p=PT[i],m=p.m;p.age+=dt;if(p.age>=p.life){scene.remove(m);m.material.dispose();PT.splice(i,1);continue}
+    p.vy+=p.g*dt;m.position.x+=p.vx*dt;m.position.y+=p.vy*dt;m.position.z+=p.vz*dt;if(p.g<0&&m.position.y<.08){m.position.y=.08;p.vy=0;p.vx=p.vz=0}
+    m.scale.setScalar(p.s*(1+p.grow*p.age));m.material.opacity=Math.max(0,(p.grow?.22*Math.min(1,p.age*4):1)*(1-p.age/p.life*p.fade))}
+  if(S.phase==='done'&&!TL&&Math.random()<.035&&S.items.p)steam(plateG.localToWorld(vT.set((Math.random()-.5)*.5,.22,(Math.random()-.5)*.4)).clone());
+  R.render(scene,cam)}
+function loop(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;time+=dt;tick(dt);if(has3D)draw(dt);requestAnimationFrame(loop)}
+
+function start(d){d=d||{};if(d.combo)Object.assign(S.combo,d.combo);if(d.lock)Object.assign(S.lock,d.lock);if(typeof d.flav==='number')S.flav=d.flav%FLAV.length;
+  setMute();size();if(has3D){goto(plateG,'center','plate');goto(board,'hide','board');goto(fryer,'hide','fryer');OBJ.forEach(e=>e.o.position.copy(e.t))}toCompose();
+  requestAnimationFrame(t=>{last=t;requestAnimationFrame(loop)})}
+try{if(window.THREE){has3D=true;init3D()}}catch(e){has3D=false;console.warn('3D unavailable',e)}
+if(!has3D){$('#nogl').hidden=false;cv.style.display='none'}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({combo:S.combo,lock:S.lock,flav:S.flav}));
+if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+}
+</script>
+</body>
+</html>
